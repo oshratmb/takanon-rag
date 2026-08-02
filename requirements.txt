@@ -1,0 +1,6 @@
+python-dotenv
+psycopg2-binary
+pinecone
+streamlit
+pypdf
+google-genai
