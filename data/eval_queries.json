@@ -1,0 +1,93 @@
+[
+  {
+    "id": "f7faa330-7057-40c3-8b8d-fc5dd9d1f9e1",
+    "query": "נכשלתי פעם שנייה באותו קורס חובה — מה קורה עכשיו ומה האפשרויות שלי?",
+    "relevant_sections": [
+      "7.2",
+      "7.3",
+      "7.4"
+    ],
+    "answer": "",
+    "verified": false,
+    "reviewer_note": ""
+  },
+  {
+    "id": "cd229de5-ca11-4b98-b683-6e08e7a55ca4",
+    "query": "כמה פעמים מותר לחזור על קורס כדי לשפר ציון, ואיזה ציון נחשב בסוף?",
+    "relevant_sections": [
+      "7.3",
+      "7.10"
+    ],
+    "answer": "",
+    "verified": false,
+    "reviewer_note": ""
+  },
+  {
+    "id": "ac9802bf-dab3-4c1c-a487-04a7f6de7f24",
+    "query": "אני רוצה לדחות סמסטר ולקחת פסק זמן מהלימודים — איך עושים את זה ואיך חוזרים אחר כך?",
+    "relevant_sections": [
+      "8.1",
+      "8.2"
+    ],
+    "answer": "",
+    "verified": false,
+    "reviewer_note": ""
+  },
+  {
+    "id": "05478ea0-51ea-4269-bfa4-ed6b42e32543",
+    "query": "האם סטודנט שהיה במילואים זכאי למועד מיוחד, ואיך ומתי מגישים את הבקשה?",
+    "relevant_sections": [
+      "5.3",
+      "5.4",
+      "14.1",
+      "14.2"
+    ],
+    "answer": "",
+    "verified": false,
+    "reviewer_note": ""
+  },
+  {
+    "id": "4b0c7b88-92dd-4b9a-97f2-5cbd02509cb8",
+    "query": "כמה כסף מוחזר לי אם אבטל רישום לקורס או אפסיק את הלימודים באמצע הסמסטר?",
+    "relevant_sections": [
+      "10.1",
+      "10.2"
+    ],
+    "answer": "",
+    "verified": false,
+    "reviewer_note": ""
+  },
+  {
+    "id": "96c5459a-5440-4f3d-a7fe-f78addc041e6",
+    "query": "מה דינו של סטודנט שנחשד בהעתקה בעבודה, ואילו עונשים אפשר להטיל עליו?",
+    "relevant_sections": [
+      "11.1",
+      "11.2"
+    ],
+    "answer": "",
+    "verified": false,
+    "reviewer_note": ""
+  },
+  {
+    "id": "30535775-d47f-40ce-9b6f-ee6193ac021f",
+    "query": "מי זכאי לתוספת זמן בבחינה ואיך מקבלים את ההתאמה הזו?",
+    "relevant_sections": [
+      "5.5",
+      "13.1"
+    ],
+    "answer": "",
+    "verified": false,
+    "reviewer_note": ""
+  },
+  {
+    "id": "a8256e47-3416-458e-89d4-5c5a736baa6b",
+    "query": "מהם התנאים לקבלת מלגת הצטיינות ומה נדרש כדי להמשיך לקבל אותה?",
+    "relevant_sections": [
+      "9.1",
+      "9.2"
+    ],
+    "answer": "",
+    "verified": false,
+    "reviewer_note": ""
+  }
+]

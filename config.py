@@ -22,6 +22,7 @@ GEMINI_API_KEY = _get("GEMINI_API_KEY")
 PINECONE_API_KEY = _get("PINECONE_API_KEY")
 PINECONE_INDEX = _get("PINECONE_INDEX")
 DATABASE_URL = _get("DATABASE_URL")
+EMBEDDING_MODEL = _get("EMBEDDING_MODEL") or "gemini-embedding-001"
 
 for _key in REQUIRED_KEYS:
     if not globals().get(_key):

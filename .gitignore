@@ -1,4 +1,5 @@
 .env
+data/keys.txt
 .streamlit/secrets.toml
 __pycache__/
 *.pyc

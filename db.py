@@ -23,6 +23,7 @@ MIGRATE = """
 ALTER TABLE regulation_sections ADD COLUMN IF NOT EXISTS chunk_index INTEGER NOT NULL DEFAULT 0;
 ALTER TABLE regulation_sections ADD COLUMN IF NOT EXISTS summary TEXT;
 ALTER TABLE regulation_sections ADD COLUMN IF NOT EXISTS page INTEGER;
+ALTER TABLE regulation_sections ADD COLUMN IF NOT EXISTS embedded BOOLEAN NOT NULL DEFAULT false;
 ALTER TABLE regulation_sections DROP CONSTRAINT IF EXISTS regulation_sections_section_number_key;
 """
 
@@ -38,6 +39,18 @@ BEGIN
 END $$;
 """
 
+EVAL_QUERIES_TABLE = """
+CREATE TABLE IF NOT EXISTS eval_queries (
+    id TEXT PRIMARY KEY,
+    query TEXT NOT NULL,
+    expected_sections TEXT[] NOT NULL DEFAULT '{}',
+    answer TEXT,
+    verified BOOLEAN NOT NULL DEFAULT false,
+    reviewer_note TEXT,
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+"""
+
 
 def get_connection():
     return psycopg2.connect(DATABASE_URL)
@@ -48,6 +61,7 @@ def init_db():
         cur.execute(TABLE)
         cur.execute(MIGRATE)
         cur.execute(ADD_UNIQUE)
+        cur.execute(EVAL_QUERIES_TABLE)
 
 
 def upsert_section(section_number: str, chapter: str, content: str):
@@ -96,6 +110,70 @@ def get_chunk_summary(section_number: str, chunk_index: int):
             (section_number, chunk_index),
         )
         return cur.fetchone()
+
+
+def list_chunks():
+    """All chunks, for the review table (small table - filtering happens client-side)."""
+    with get_connection() as conn, conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor) as cur:
+        cur.execute(
+            "SELECT id, section_number, chapter, summary, content, page, chunk_index "
+            "FROM regulation_sections ORDER BY section_number, chunk_index"
+        )
+        return cur.fetchall()
+
+
+def update_chunk_by_id(row_id: int, section_number: str, chapter: str, summary: str, content: str, page: int, chunk_index: int):
+    """Updates one chunk by its primary key (not section_number+chunk_index, since those themselves may be edited)."""
+    with get_connection() as conn, conn.cursor() as cur:
+        cur.execute(
+            """
+            UPDATE regulation_sections
+            SET section_number = %s, chapter = %s, summary = %s, content = %s, page = %s, chunk_index = %s,
+                version = version + 1, updated_at = now()
+            WHERE id = %s
+            """,
+            (section_number, chapter, summary, content, page, chunk_index, row_id),
+        )
+
+
+def get_unembedded_sections():
+    """Sections not yet upserted into Pinecone (for add_to_pinecone.py)."""
+    with get_connection() as conn, conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor) as cur:
+        cur.execute(
+            "SELECT id, section_number, chapter AS section_title, content, page AS page_number "
+            "FROM regulation_sections WHERE embedded IS NOT TRUE ORDER BY id"
+        )
+        return cur.fetchall()
+
+
+def mark_embedded(ids: list[int]):
+    if not ids:
+        return
+    with get_connection() as conn, conn.cursor() as cur:
+        cur.execute("UPDATE regulation_sections SET embedded = true WHERE id = ANY(%s)", (ids,))
+
+
+def upsert_eval_query(id: str, query: str, expected_sections: list[str], answer: str, verified: bool, reviewer_note: str):
+    with get_connection() as conn, conn.cursor() as cur:
+        cur.execute(
+            """
+            INSERT INTO eval_queries (id, query, expected_sections, answer, verified, reviewer_note)
+            VALUES (%s, %s, %s, %s, %s, %s)
+            ON CONFLICT (id) DO UPDATE
+                SET query = EXCLUDED.query,
+                    expected_sections = EXCLUDED.expected_sections,
+                    answer = EXCLUDED.answer,
+                    verified = EXCLUDED.verified,
+                    reviewer_note = EXCLUDED.reviewer_note,
+                    updated_at = now()
+            """,
+            (id, query, expected_sections, answer, verified, reviewer_note),
+        )
+
+
+def delete_eval_query(id: str):
+    with get_connection() as conn, conn.cursor() as cur:
+        cur.execute("DELETE FROM eval_queries WHERE id = %s", (id,))
 
 
 def get_section(section_number: str):

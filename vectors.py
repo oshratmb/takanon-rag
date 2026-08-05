@@ -37,3 +37,10 @@ def delete_vector(vector_id: str):
 def count_vectors() -> int:
     index = init_index()
     return index.describe_index_stats().get("total_vector_count", 0)
+
+
+def search(query_vector: list[float], top_k: int):
+    """Dense similarity search. Returns Pinecone's ranked match list (.id, .score, .metadata)."""
+    index = init_index()
+    result = index.query(vector=query_vector, top_k=top_k, include_metadata=True)
+    return result.matches

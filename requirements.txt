@@ -4,3 +4,5 @@ pinecone
 streamlit
 pypdf
 google-genai
+pandas
+rank_bm25
