@@ -1,6 +1,7 @@
 """ממשק Streamlit למערכת התקנון."""
 import json
 import re
+import time
 import uuid
 from pathlib import Path
 
@@ -14,6 +15,7 @@ from rank_bm25 import BM25Okapi
 import db
 import vectors
 from config import EMBEDDING_MODEL, GEMINI_API_KEY
+from load_takanon import MODEL as GENERATION_MODEL
 from load_takanon import build_chunks, build_full_text, extract_sections
 
 EVAL_PATH = Path(__file__).parent / "data" / "eval_queries.json"
@@ -579,13 +581,105 @@ def render_retrieval_eval():
         )
 
 
+# ---------- טאב 4: שאלה חופשית ----------
+
+
+def _sparse_search_scored(query: str, top_k: int) -> list[tuple[dict, float]]:
+    bm25, sections = _build_bm25_index()
+    scores = bm25.get_scores(_tokenize(query))
+    ranked = sorted(range(len(scores)), key=lambda i: scores[i], reverse=True)[:top_k]
+    return [(sections[i], scores[i]) for i in ranked]
+
+
+def _dense_search_scored(query: str, top_k: int) -> list[tuple[dict, float]]:
+    query_vector = _embed_query(query, EMBEDDING_MODEL)
+    matches = vectors.search(query_vector, top_k)
+    id_to_section = {s["id"]: s for s in db.list_chunks()}
+    results = []
+    for m in matches:
+        try:
+            section = id_to_section[int(m.id.removeprefix("section-"))]
+        except (ValueError, KeyError):
+            continue
+        results.append((section, m.score))
+    return results
+
+
+def _generate_answer(client: genai.Client, query: str, chunks: list[dict]) -> str:
+    context = "\n\n".join(f"סעיף {c['section_number']}: {c['content']}" for c in chunks)
+    prompt = (
+        "אתה עונה על שאלות לגבי תקנון לימודים אקדמי, בהתבסס אך ורק על הקטעים הבאים. "
+        "אם התשובה לא מופיעה בקטעים, ציין זאת מפורשות.\n\n"
+        f"קטעים:\n{context}\n\n"
+        f"שאלה: {query}\n"
+        "תשובה קצרה וברורה בעברית:"
+    )
+    response = client.models.generate_content(model=GENERATION_MODEL, contents=prompt)
+    return response.text
+
+
+def _overlap_ratio(query_tokens: set, text: str) -> float:
+    if not query_tokens:
+        return 0.0
+    return len(query_tokens & set(_tokenize(text))) / len(query_tokens)
+
+
+def _render_retrieval_column(title: str, query: str, client: genai.Client, search_fn) -> tuple[list, float]:
+    st.markdown(f"##### {title}")
+    start = time.perf_counter()
+    hits = search_fn(query, 3)
+    answer = _generate_answer(client, query, [c for c, _ in hits]) if hits else "לא נמצאו נתחים רלוונטיים."
+    elapsed_ms = (time.perf_counter() - start) * 1000
+
+    st.dataframe(
+        pd.DataFrame([{"סעיף": c["section_number"], "ציון": round(float(score), 3)} for c, score in hits]),
+        hide_index=True,
+        width="stretch",
+    )
+    st.markdown(f"**תשובה:** {answer}")
+    st.caption(f"זמן תגובה: {elapsed_ms:.0f} ms")
+    return hits, elapsed_ms
+
+
+def render_free_question():
+    st.subheader("שאלה חופשית")
+    query = st.text_input("הקלידו שאלה על התקנון", key="free_question_input")
+
+    if st.button("שאל", key="free_question_ask") and query.strip():
+        client = genai.Client(api_key=GEMINI_API_KEY)
+        col_dense, col_bm25 = st.columns(2)
+        with col_dense:
+            dense_hits, _ = _render_retrieval_column(
+                "אחזור לפי embeddings (cosine)", query, client, _dense_search_scored
+            )
+        with col_bm25:
+            bm25_hits, _ = _render_retrieval_column("אחזור לפי BM25", query, client, _sparse_search_scored)
+
+        st.divider()
+        query_tokens = set(_tokenize(query))
+        dense_overlap = _overlap_ratio(query_tokens, dense_hits[0][0]["content"]) if dense_hits else 0.0
+        bm25_overlap = _overlap_ratio(query_tokens, bm25_hits[0][0]["content"]) if bm25_hits else 0.0
+        if bm25_overlap >= dense_overlap:
+            st.info(
+                "עבור שאלה זו BM25 התאים טוב יותר לנתח המוביל, כצפוי כששאלה חוזרת על מונחים מדויקים "
+                "מהטקסט (מספרים, שמות סעיפים, מונחים מוגדרים)."
+            )
+        else:
+            st.info(
+                "עבור שאלה זו האחזור לפי embeddings מצא נתח רלוונטי יותר על אף חפיפה מילולית נמוכה עם "
+                "השאלה, כצפוי בשאלות מנוסחות מחדש (פרפרזה)."
+            )
+
+
 # ---------- דף ראשי ----------
 
 st.set_page_config(page_title="מערכת התקנון", layout="wide")
 st.markdown('<div dir="rtl">', unsafe_allow_html=True)
 st.title("מערכת התקנון")
 
-tab_status, tab_chunks_and_gold, tab_retrieval_eval = st.tabs(["מצב המערכת", "נתחים וסט זהב", "הערכת אחזור"])
+tab_status, tab_chunks_and_gold, tab_retrieval_eval, tab_free_question = st.tabs(
+    ["מצב המערכת", "נתחים וסט זהב", "הערכת אחזור", "שאלה חופשית"]
+)
 
 with tab_status:
     try:
@@ -615,5 +709,8 @@ with tab_chunks_and_gold:
 
 with tab_retrieval_eval:
     render_retrieval_eval()
+
+with tab_free_question:
+    render_free_question()
 
 st.markdown("</div>", unsafe_allow_html=True)
